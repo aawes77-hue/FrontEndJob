@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Job Application Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ---- Same Tailwind + custom CSS ---- */
+    body { font-family: 'Open Sans', sans-serif; background: #ffffff; }
+    h1, h2, h3 { font-family: 'Montserrat', sans-serif; }
+    .application-card { background: #fefce8; border: 1px solid #d1d5db; border-radius: 0.5rem; transition: all 0.3s ease; }
+    .application-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    .btn-accept { background: #22c55e; color: white; }
+    .btn-accept:hover { background: #16a34a; transform: scale(1.05); }
+    .btn-reject { background: #dc2626; color: white; }
+    .btn-reject:hover { background: #b91c1c; transform: scale(1.05); }
+    .btn-interview { background: #f97316; color: white; }
+    .btn-interview:hover { background: #ea580c; transform: scale(1.05); }
+    .btn-resume { background: #a16207; color: white; }
+    .btn-resume:hover { background: #92400e; transform: scale(1.05); }
+    .status-badge { border-radius: 9999px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; }
+    .status-applied { background: #fef3c7; color: #92400e; }
+    .status-interview { background: #dbeafe; color: #1e40af; }
+    .status-accepted { background: #d1fae5; color: #065f46; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body class="bg-gray-50">
+
+  <!-- Header -->
+  <header class="bg-white shadow-sm border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <h1 class="text-xl font-bold text-gray-900">JobTracker Admin</h1>
+        <div class="flex items-center space-x-4">
+          <span class="text-sm text-gray-600">Welcome, <span id="adminName">Admin</span></span>
+          <button onclick="logout()" class="text-sm text-red-600 hover:text-red-800">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex h-screen pt-16">
+    <!-- Sidebar -->
+    <div class="sidebar w-64 p-4 border-r">
+      <nav class="space-y-2">
+        <div class="nav-item active px-4 py-3 rounded-lg" onclick="showSection('dashboard')">📊 Dashboard</div>
+        <div class="nav-item px-4 py-3 rounded-lg" onclick="showSection('applications')">📋 Applications</div>
+        <div class="nav-item px-4 py-3 rounded-lg" onclick="showSection('jobs')">💼 Job Postings</div>
+        <div class="nav-item px-4 py-3 rounded-lg" onclick="showSection('candidates')">👥 Candidates</div>
+      </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 p-6 overflow-y-auto">
+
+      <!-- Dashboard Section -->
+      <div id="dashboardSection" class="section">
+        <h2 class="text-2xl font-bold mb-2">Dashboard Overview</h2>
+        <p class="text-gray-600">Monitor recruitment metrics</p>
+        <div id="recentApplications" class="mt-6 text-gray-500">No recent applications</div>
+      </div>
+
+      <!-- Applications Section -->
+      <div id="applicationsSection" class="section hidden">
+        <h2 class="text-2xl font-bold mb-2">All Applications</h2>
+        <div id="applicationsList" class="space-y-4"></div>
+      </div>
+
+      <!-- Jobs Section -->
+      <div id="jobsSection" class="section hidden">
+        <div class="flex justify-between mb-6">
+          <h2 class="text-2xl font-bold">Job Postings</h2>
+          <button onclick="toggleJobForm()" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg shadow-md">➕ Post Job</button>
+        </div>
+
+        <div id="jobForm" class="hidden bg-white p-6 rounded-lg border mb-6">
+          <form id="createJobForm" class="space-y-4">
+            <input type="text" id="jobTitle" placeholder="Job Title" class="w-full border p-2 rounded" required>
+            <textarea id="jobDescription" placeholder="Description" class="w-full border p-2 rounded" required></textarea>
+            <select id="jobStatus" class="w-full border p-2 rounded">
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Closed">Closed</option>
+            </select>
+            <input type="date" id="jobDeadline" class="w-full border p-2 rounded">
+            <div class="flex justify-end space-x-2">
+              <button type="button" onclick="toggleJobForm()" class="border px-4 py-2 rounded">Cancel</button>
+              <button type="submit" class="bg-yellow-600 text-white px-4 py-2 rounded">Post Job</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="jobsList" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+
+      <!-- Candidates Section -->
+      <div id="candidatesSection" class="section hidden">
+        <h2 class="text-2xl font-bold mb-2">Candidates</h2>
+        <p class="text-gray-500">John Doe - Software Developer</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✅ Only One Import -->
+  <script type="module">
+    import { getAllJobs, createJob, applyToJob, getMyApplications } from './js/JobApplicationAPICall.js';
+
+    // Toggle job form
+    window.toggleJobForm = function() {
+      document.getElementById("jobForm").classList.toggle("hidden");
+    };
+
+    // Submit new job
+    document.getElementById("createJobForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const jobData = {
+        title: document.getElementById("jobTitle").value,
+        description: document.getElementById("jobDescription").value,
+        status: document.getElementById("jobStatus").value,
+        deadline: document.getElementById("jobDeadline").value
+      };
+      try {
+        const result = await createJob(jobData);
+        alert(result.message || "Job posted successfully!");
+        toggleJobForm();
+        loadJobs();
+      } catch (err) {
+        console.error("Error posting job:", err);
+        alert("Failed to post job.");
+      }
+    });
+
+    // Load jobs
+    async function loadJobs() {
+      try {
+        const jobs = await getAllJobs();
+        const jobsList = document.getElementById("jobsList");
+        if (!jobs || jobs.length === 0) {
+          jobsList.innerHTML = `<div class="bg-white p-6 rounded-lg border"><p>No jobs posted yet.</p></div>`;
+          return;
+        }
+        jobsList.innerHTML = jobs.map(job => `
+          <div class="application-card p-6">
+            <h3 class="text-lg font-bold">${job.title}</h3>
+            <p>${job.description}</p>
+            <p class="text-sm">Status: ${job.status}</p>
+            <p class="text-sm">Deadline: ${job.deadline ? new Date(job.deadline).toLocaleDateString() : 'N/A'}</p>
+          </div>
+        `).join("");
+      } catch (err) {
+        console.error("Error loading jobs:", err);
+      }
+    }
+
+    // Show sections
+    window.showSection = function(sectionName) {
+      document.querySelectorAll('.section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(sectionName + "Section").classList.remove('hidden');
+    };
+
+    // Logout
+    window.logout = function() {
+      localStorage.clear();
+      window.location.href = "index.html";
+    };
+
+    // Init
+    document.addEventListener("DOMContentLoaded", loadJobs);
+  </script>
+
+</body>
+</html>

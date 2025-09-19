@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Candidate Dashboard - Job Application Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --background: #ffffff;
+      --foreground: #4b5563;
+      --card: #fefce8;
+      --card-foreground: #4b5563;
+      --primary: #a16207;
+      --primary-foreground: #ffffff;
+      --secondary: #f97316;
+      --accent: #f97316;
+      --muted: #f9fafb;
+      --muted-foreground: #4b5563;
+      --border: #d1d5db;
+      --sidebar: #ffffff;
+      --sidebar-foreground: #4b5563;
+      --destructive: #dc2626;
+      --radius: 0.5rem;
+    }
+    body { font-family: 'Open Sans', sans-serif; background: var(--background); }
+    h1,h2,h3 { font-family: 'Montserrat', sans-serif; }
+    .job-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); transition: all 0.3s ease; animation: slideIn 0.5s ease-out; }
+    .job-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    .btn-apply { background: var(--primary); color: var(--primary-foreground); transition: all 0.3s ease; }
+    .btn-apply:hover { background: #92400e; transform: scale(1.05); }
+    .btn-applied { background: var(--secondary); color: var(--primary-foreground); }
+    .status-badge { border-radius: 9999px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; }
+    .status-applied { background: #fef3c7; color: #92400e; }
+    .status-interview { background: #dbeafe; color: #1e40af; }
+    .status-offer { background: #d1fae5; color: #065f46; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+    @keyframes slideIn { from {opacity:0;transform:translateY(20px);} to {opacity:1;transform:translateY(0);} }
+    .sidebar { background: var(--sidebar); border-right: 1px solid var(--border); }
+    .nav-item { transition: all 0.3s ease; cursor: pointer; }
+    .nav-item:hover { background: var(--card); }
+    .nav-item.active { background: var(--primary); color: var(--primary-foreground); }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Header -->
+  <header class="bg-white shadow-sm border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <h1 class="text-xl font-bold text-gray-900">JobTracker</h1>
+        <div class="flex items-center space-x-4">
+          <span class="text-sm text-gray-600">Welcome, <span id="userName">Candidate</span></span>
+          <button onclick="logout()" class="text-sm text-red-600 hover:text-red-800">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex h-screen pt-16">
+    <!-- Sidebar -->
+    <div class="sidebar w-64 p-4">
+      <nav class="space-y-2">
+        <div class="nav-item active px-4 py-3 rounded-lg" onclick="showSection('jobs')">💼 Job Listings</div>
+        <div class="nav-item px-4 py-3 rounded-lg" onclick="showSection('applications')">📋 My Applications</div>
+        <div class="nav-item px-4 py-3 rounded-lg" onclick="showSection('profile')">👤 Profile</div>
+      </nav>
+    </div>
+
+    <!-- Main -->
+    <div class="flex-1 p-6 overflow-y-auto">
+      <!-- Jobs -->
+      <div id="jobsSection" class="section">
+        <h2 class="text-2xl font-bold mb-4">Available Job Positions</h2>
+        <div id="jobsList" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+
+      <!-- Applications -->
+      <div id="applicationsSection" class="section hidden">
+        <h2 class="text-2xl font-bold mb-4">My Applications</h2>
+        <div id="applicationsList" class="space-y-4"></div>
+      </div>
+
+      <!-- Profile -->
+      <div id="profileSection" class="section hidden">
+        <h2 class="text-2xl font-bold mb-4">Profile</h2>
+        <div class="bg-white p-6 rounded-lg border">
+          <p><strong>UserId:</strong> <span id="profileUserId"></span></p>
+          <p><strong>Role:</strong> <span id="profileRole"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API_BASE = "https://localhost:5001/api/Job"; // apne backend ka URL daalna
+let userId = localStorage.getItem("userId");
+let username = localStorage.getItem("username");
+let role = localStorage.getItem("userRole");
+
+document.addEventListener("DOMContentLoaded", () => {
+  if(username) document.getElementById("userName").textContent = username;
+  if(userId) document.getElementById("profileUserId").textContent = userId;
+  if(role) document.getElementById("profileRole").textContent = role;
+
+  fetchJobs();
+  fetchApplications();
+});
+
+function showSection(section){
+  document.querySelectorAll(".section").forEach(s=>s.classList.add("hidden"));
+  document.getElementById(section+"Section").classList.remove("hidden");
+  document.querySelectorAll(".nav-item").forEach(n=>n.classList.remove("active"));
+  event.target.closest(".nav-item").classList.add("active");
+
+  if(section==="applications"){ fetchApplications(); }
+}
+
+async function fetchJobs(){
+  try {
+    let res = await fetch(`${API_BASE}/jobs`);
+    let jobs = await res.json();
+    renderJobs(jobs);
+  } catch(err){ console.error("Error fetching jobs", err); }
+}
+
+function renderJobs(jobs){
+  let container = document.getElementById("jobsList");
+  container.innerHTML = jobs.map(job=>`
+    <div class="job-card p-6">
+      <div class="flex justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-semibold">${job.title}</h3>
+          <p class="text-sm text-gray-600">${job.company}</p>
+        </div>
+        <span class="text-sm font-medium text-green-600">${job.salary || ''}</span>
+      </div>
+      <p class="text-sm text-gray-700 mb-4">${job.description}</p>
+      <button onclick="applyJob(${job.id})" id="applyBtn${job.id}" class="btn-apply w-full py-2 px-4 rounded-lg font-medium">
+        Apply Now
+      </button>
+    </div>
+  `).join("");
+}
+
+async function applyJob(jobId){
+  try {
+    let res = await fetch(`${API_BASE}/applications`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({userId, jobId})
+    });
+    if(res.ok){
+      document.getElementById(`applyBtn${jobId}`).textContent="Applied";
+      document.getElementById(`applyBtn${jobId}`).className="btn-applied w-full py-2 px-4 rounded-lg font-medium";
+      document.getElementById(`applyBtn${jobId}`).disabled=true;
+      alert("Application submitted!");
+      fetchApplications();
+    } else {
+      let msg = await res.text();
+      alert("Error: "+msg);
+    }
+  } catch(err){ console.error("Error applying", err); }
+}
+
+async function fetchApplications(){
+  try {
+    let res = await fetch(`${API_BASE}/applications/${userId}`);
+    let apps = await res.json();
+    renderApplications(apps);
+  } catch(err){ console.error("Error fetching apps", err); }
+}
+
+function renderApplications(apps){
+  let container = document.getElementById("applicationsList");
+  if(apps.length===0){
+    container.innerHTML=`<div class="bg-white p-6 rounded-lg border"><p>No applications yet.</p></div>`;
+    return;
+  }
+  container.innerHTML = apps.map(app=>`
+    <div class="bg-white p-6 rounded-lg border">
+      <div class="flex justify-between mb-2">
+        <div>
+          <h3 class="text-lg font-semibold">${app.jobTitle}</h3>
+          <p class="text-sm text-gray-600">${app.company}</p>
+        </div>
+        <span class="status-badge status-${app.status}">${app.status}</span>
+      </div>
+      <p class="text-sm text-gray-600">Applied on: ${app.appliedDate}</p>
+    </div>
+  `).join("");
+}
+
+function logout(){
+  localStorage.clear();
+  window.location.href="index.html";
+}
+</script>
+</body>
+</html>

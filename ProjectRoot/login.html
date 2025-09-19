@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Job Application Tracker - Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --background: #ffffff;
+      --foreground: #374151;
+      --card: #ecfeff;
+      --card-foreground: #475569;
+      --primary: #164e63;
+      --primary-foreground: #ffffff;
+      --secondary: #d97706;
+      --secondary-foreground: #ffffff;
+      --accent: #d97706;
+      --border: #d1d5db;
+      --input: #f1f5f9;
+      --ring: rgba(22, 78, 99, 0.5);
+      --radius: 0.5rem;
+    }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: linear-gradient(135deg, var(--primary) 0%, #0891b2 100%);
+    }
+    h1,h2,h3 { font-family: 'Space Grotesk', sans-serif; }
+    .login-card {
+      background: var(--background);
+      border-radius: var(--radius);
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+      animation: slideIn 0.6s ease-out;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      background: #0891b2;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(22,78,99,0.3);
+    }
+    .btn-secondary {
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      transition: all 0.3s ease;
+    }
+    .btn-secondary:hover {
+      background: #f59e0b;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(217,119,6,0.3);
+    }
+    .input-field {
+      background: var(--input);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      transition: all 0.3s ease;
+    }
+    .input-field:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--ring);
+      outline: none;
+    }
+    @keyframes slideIn {
+      from { opacity:0; transform:translateY(30px);}
+      to { opacity:1; transform:translateY(0);}
+    }
+    .role-selector {
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .role-selector:hover { transform: scale(1.02); }
+    .role-selector.active {
+      background: var(--card);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+  <div class="login-card w-full max-w-md p-8">
+    <div class="text-center mb-8">
+      <h1 class="text-3xl font-bold text-gray-900 mb-2">Job Application Tracker</h1>
+      <p class="text-gray-600">Sign in to your account</p>
+    </div>
+
+    <!-- Role Selection -->
+    <div class="mb-6">
+      <p class="text-sm font-medium text-gray-700 mb-3">Select your role:</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="role-selector active border-2 border-gray-200 rounded-lg p-4 text-center" onclick="selectRole(event,'candidate')">
+          <div class="text-2xl mb-2">👨‍💼</div>
+          <p class="font-medium text-gray-900">Candidate</p>
+        </div>
+        <div class="role-selector border-2 border-gray-200 rounded-lg p-4 text-center" onclick="selectRole(event,'admin')">
+          <div class="text-2xl mb-2">👨‍💻</div>
+          <p class="font-medium text-gray-900">Admin</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Login Form -->
+    <form id="loginForm">
+      <div class="mb-4">
+        <label for="userId" class="block text-sm font-medium text-gray-700 mb-2">User ID</label>
+        <input type="text" id="userId" name="userId" required 
+          class="input-field w-full px-4 py-3 text-gray-900" 
+          placeholder="Enter your user ID"/>
+      </div>
+
+      <div class="mb-6">
+        <label for="password" class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+        <input type="password" id="password" name="password" required 
+          class="input-field w-full px-4 py-3 text-gray-900" 
+          placeholder="Enter your password"/>
+      </div>
+
+      <button type="submit" id="loginBtn" class="btn-primary w-full py-3 px-4 rounded-lg font-medium">
+        Sign In as Candidate
+      </button>
+    </form>
+  </div>
+
+  <!-- API file include -->
+  <script src="Js/Re&LoAPICall.js"></script>
+  <script>
+    let selectedRole = 'candidate';
+
+    function selectRole(event, role) {
+      selectedRole = role;
+      const selectors = document.querySelectorAll('.role-selector');
+      selectors.forEach(sel => sel.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+
+      const loginBtn = document.getElementById('loginBtn');
+      loginBtn.textContent = role === 'candidate' ? 'Sign In as Candidate' : 'Sign In as Admin';
+      loginBtn.className = role === 'candidate' ? 
+        'btn-primary w-full py-3 px-4 rounded-lg font-medium' : 
+        'btn-secondary w-full py-3 px-4 rounded-lg font-medium';
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async function(e){
+      e.preventDefault();
+      const userId = document.getElementById("userId").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      try {
+        // call API function from Re&LoAPICall.js
+        const response = await loginUser(userId, password, selectedRole);  
+
+        if(response.success){ 
+          // save token/user info
+          localStorage.setItem("authToken", response.token);
+          localStorage.setItem("userRole", selectedRole);
+          localStorage.setItem("userId", userId);
+
+          // redirect
+          if(selectedRole === "candidate"){
+            window.location.href = "./CandidateDashboard.html";
+          } else {
+            window.location.href = "./adminDashboard.html";
+          }
+        } else {
+          alert(response.message || "Invalid credentials. Please try again.");
+        }
+      } catch(err){
+        console.error("Login Error:", err);
+        alert("Something went wrong. Please try again later.");
+      }
+    });
+  </script>
+</body>
+</html>
+"
